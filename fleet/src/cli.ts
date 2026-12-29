@@ -58,7 +58,7 @@ import { makeRenameDeps } from "./commands/rename-wiring.ts";
 import { renderRcTable, renderRcJson } from "./commands/rc.ts";
 import { wantsJson } from "./commands/json-flag.ts";
 
-const PKG_VERSION = "5.16.0"; // 5.16.0: agent-facing contracts from the r1 audit — S3 lease eligibility knows about a held job slot (require.job_runner opt-in, job placement refused by default), S4 `grokfleet list` gains an OBSERVED column served from the typed ApiClient
+const PKG_VERSION = "5.16.1"; // 5.16.1: the lease prune keeps a lease a job row still names and runs after the job prune — one such row failed the FOREIGN KEY check and killed every tick
 
 async function gitShaFromGit(): Promise<string> {
   try {

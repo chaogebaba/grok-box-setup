@@ -1816,6 +1816,13 @@ guarded so a pre-v4 store ticks without touching it, and non-terminal rows are
 never touched. It is a store-only pass — no schema change, `KNOWN_SCHEMA` stays
 5.
 
+**Jobs before leases (5.16.1).** Released leases are pruned after 30 days, AFTER
+the job pass, and a lease any `jobs` row still names is kept until that row goes.
+Before 5.16.1 leases went first and unconditionally; `jobs.lease_id` references
+`leases`, so one 30-day-old job made the tick die with `FOREIGN KEY constraint
+failed`, every tick, before any reconcile work. With `retain_days = 0` the
+leases of retained jobs are therefore kept forever too.
+
 ## Audit fixes (grokfleet 5.12.1)
 
 Seven findings from the fleet audit of 2026-09-06. None changes the tick's
