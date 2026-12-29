@@ -1246,14 +1246,14 @@ SC
   ln -sfn grokfleet-reconcile.service "$root/systemd/fleet-reconcile.service"
   ln -sfn grokfleet-api.service "$root/systemd/fleet-api.service"
   ln -sfn grokfleet-reconcile.timer "$root/systemd/fleet-reconcile.timer"
-  local sysdir="$root/systemd" real_install; real_install="$(command -v install)"
+  local sysdir="$root/systemd" real_mv; real_mv="$(command -v mv)"
   if [ "$mode" = unitfail ]; then
-    cat > "$d/install" <<INS
+    cat > "$d/mv" <<INS
 #!/usr/bin/env bash
 for a in "\$@"; do case "\$a" in $sysdir/grokfleet-reconcile.service) exit 1 ;; esac; done
-exec "$real_install" "\$@"
+exec "$real_mv" "\$@"
 INS
-    chmod +x "$d/install"
+    chmod +x "$d/mv"
   fi
   cat > "$inner" <<INNER
 set -u
