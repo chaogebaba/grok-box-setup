@@ -28,6 +28,11 @@ function scratchHome(mode: number): string {
   const cfgFile = join(cfgDir, "tui.toml");
   writeFileSync(cfgFile, 'url = "http://127.0.0.1:1"\ntoken = "x"\n');
   chmodSync(cfgFile, mode);
+  // `list` shells out to tailscale; CI runners and the boxes have none on PATH.
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "tailscale"), "#!/bin/sh\necho '{\"Peer\":{}}'\n");
+  chmodSync(join(bin, "tailscale"), 0o755);
   return dir;
 }
 
@@ -39,6 +44,7 @@ describe("SHOULD-5 — list warns on a wrong-mode tui.toml, rc/column unchanged"
       env: {
         ...process.env,
         HOME: home,
+        PATH: `${join(home, "bin")}:${process.env.PATH ?? ""}`,
         XDG_CONFIG_HOME: join(home, ".config"),
         GROKFLEET_ADMIN_URL: "",
         GROKFLEET_ADMIN_TOKEN: "",

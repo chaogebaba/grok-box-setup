@@ -418,6 +418,19 @@ API_WAS_ENABLED=""
 GF_HAD_BINARY=0
 GF_WROTE_PREV=0
 
+# write_stdin MODE DEST: replace DEST with stdin, atomically. Not
+# `install -m MODE /dev/stdin DEST`: the uutils coreutils in Ubuntu 26.04 fail
+# that with "No such file or directory" whenever DEST already exists, so every
+# RE-run of this installer died there. `mv -T` refuses a DEST that is a directory
+# instead of moving the file into it.
+write_stdin() {
+  local tmp
+  tmp="$(mktemp "$2.XXXXXX")" || return 1
+  if cat > "$tmp" && chmod "$1" "$tmp" && mv -fT "$tmp" "$2"; then return 0; fi
+  rm -f "$tmp"
+  return 1
+}
+
 # --- N6 step (5): the three unit files ----------------------------------------
 # One function so the step-(5) failure handler can rewrite them on a re-run
 # without duplicating the heredocs. Returns non-zero on the first failure.
@@ -425,7 +438,7 @@ write_grokfleet_units() {
   # The oneshot reconcile service reads apply= from the config: dry-run unless
   # apply=true. We express that with an ExecStart wrapper that appends --apply
   # only when the config says so, so flipping the config needs no unit edit.
-  install -m 0644 /dev/stdin "$SYSTEMD_DIR/$SERVICE" <<EOF || return 1
+  write_stdin 0644 "$SYSTEMD_DIR/$SERVICE" <<EOF || return 1
 [Unit]
 Description=grok-fleet reconcile (FLEET-BRAIN brain)
 After=network-online.target
@@ -457,7 +470,7 @@ EOF
   # 5.11.0: the timer's `Alias=fleet-reconcile.timer` is GONE with the rest of
   # the one-release compatibility layer. `remove_compat_names` deletes the alias
   # symlink `systemctl enable` materialised for it on a 5.10.0 host.
-  install -m 0644 /dev/stdin "$SYSTEMD_DIR/$TIMER" <<EOF || return 1
+  write_stdin 0644 "$SYSTEMD_DIR/$TIMER" <<EOF || return 1
 [Unit]
 Description=Run grok-fleet reconcile every 5 minutes
 
@@ -476,7 +489,7 @@ EOF
   # operator's boot state was. Runs `grokfleet serve` (tailnet-bound token-auth
   # API, port 9891), env EXACTLY as the reconcile unit INCLUDING HOME=$STATE_DIR
   # (A18; refuse-to-start + Restart IS the boot-order retry).
-  install -m 0644 /dev/stdin "$SYSTEMD_DIR/$API_SERVICE" <<EOF || return 1
+  write_stdin 0644 "$SYSTEMD_DIR/$API_SERVICE" <<EOF || return 1
 [Unit]
 Description=grok-fleet admin API (grokfleet serve — tailnet-bound token-auth HTTP/JSON)
 After=network-online.target tailscaled.service
@@ -747,7 +760,7 @@ install_config_template() {
     log "kept existing $cfg"
     return 0
   fi
-  install -m 0600 /dev/stdin "$cfg" <<EOF
+  write_stdin 0600 "$cfg" <<EOF
 # grok-fleet brain config (docs/FLEET-BRAIN.md §2).
 #
 # The reconcile service runs DRY-RUN until you set apply = true below. The API

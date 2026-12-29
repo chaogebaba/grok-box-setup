@@ -52,7 +52,7 @@ Design against THESE facts, not assumptions:
 
 - **Reach:** `ssh root@107.172.132.211` (port **22**, key auth works). The
   earlier `199.180.115.53:26333` address is **DEAD — never use it.**
-- **Host:** Ubuntu 24.04.4, kernel 6.8, uptime ~6d.
+- **Host:** Ubuntu 24.04 at first deploy; the installer also supports 26.04 (uutils coreutils).
 - **Budget (TIGHT):** **1 vCPU, ~961 MB RAM (~590 MB available), 30 GB disk
   (21 GB free).** ⇒ brain is **bash + curl + jq + ssh only** — NO extra
   daemons beyond sshd (the inbound tunnels) + one systemd timer. Budget the

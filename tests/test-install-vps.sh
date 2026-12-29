@@ -867,7 +867,7 @@ GF_WROTE_PREV=0
 GROKFLEET_VERIFIED_BINARY="$d/grokfleet-stub"
 log(){ printf 'LOG %s\n' "\$*"; }
 extract_from(){ awk -v fn="\$2" '\$0 ~ "^"fn"\\\\(\\\\) \\\\{"{i=1} i{print} i&&/^\}\$/{exit}' "\$1"; }
-for fn in write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
+for fn in write_stdin write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
   eval "\$(extract_from "$VPS_INSTALL" "\$fn")"
 done
 FAKE_ACTIVE=$active install_grokfleet
@@ -1246,14 +1246,14 @@ SC
   ln -sfn grokfleet-reconcile.service "$root/systemd/fleet-reconcile.service"
   ln -sfn grokfleet-api.service "$root/systemd/fleet-api.service"
   ln -sfn grokfleet-reconcile.timer "$root/systemd/fleet-reconcile.timer"
-  local sysdir="$root/systemd" real_install; real_install="$(command -v install)"
+  local sysdir="$root/systemd" real_mv; real_mv="$(command -v mv)"
   if [ "$mode" = unitfail ]; then
-    cat > "$d/install" <<INS
+    cat > "$d/mv" <<INS
 #!/usr/bin/env bash
 for a in "\$@"; do case "\$a" in $sysdir/grokfleet-reconcile.service) exit 1 ;; esac; done
-exec "$real_install" "\$@"
+exec "$real_mv" "\$@"
 INS
-    chmod +x "$d/install"
+    chmod +x "$d/mv"
   fi
   cat > "$inner" <<INNER
 set -u
@@ -1279,7 +1279,7 @@ GF_WROTE_PREV=0
 GROKFLEET_VERIFIED_BINARY="$d/grokfleet-stub"
 log(){ printf 'LOG %s\n' "\$*"; }
 extract_from(){ awk -v fn="\$2" '\$0 ~ "^"fn"\\\\(\\\\) \\\\{"{i=1} i{print} i&&/^\}\$/{exit}' "\$1"; }
-for fn in write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
+for fn in write_stdin write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
   eval "\$(extract_from "$VPS_INSTALL" "\$fn")"
 done
 install_grokfleet; echo "RC=\$?"
