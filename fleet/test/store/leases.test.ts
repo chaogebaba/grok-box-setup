@@ -31,6 +31,7 @@ import {
   LEASE_LOST_GRACE_S,
   type LeaseRow,
 } from "../../src/store/leases.ts";
+import { createJob, newJobId } from "../../src/store/jobs.ts";
 import { LEASE_RETENTION_DAYS } from "../../src/store/schema.ts";
 import { memStore, T0 } from "./helpers.ts";
 import type { Store } from "../../src/store/db.ts";
@@ -467,6 +468,42 @@ describe("F7 pruneLeases", () => {
     const n = pruneLeases(s, LEASE_RETENTION_DAYS, T0);
     expect(n).toBe(0);
     expect(listLeases(s, { all: true })).toHaveLength(1);
+    s.close();
+  });
+
+  // 5.16.1: `jobs.lease_id` references `leases` with NO ACTION, so one job row
+  // made the whole DELETE throw and took the tick down with it.
+  test("MUTANT: a lease a job still names is kept, its unreferenced neighbour goes, nothing throws", () => {
+    const s = memStore();
+    seedBox(s, "grok-box-008");
+    acquire(s, "grok-box-008", { now: T0 });
+    const held = listLeases(s)[0]!.lease_id;
+    releaseLease(s, held, T0 - RET - 1);
+    acquire(s, "grok-box-008", { now: T0 });
+    const loose = listLeases(s)[0]!.lease_id;
+    releaseLease(s, loose, T0 - RET - 1);
+    const boxId = (s.db.query("SELECT box_id FROM boxes").get() as { box_id: number }).box_id;
+    const jobId = newJobId();
+    createJob(s, {
+      jobId, boxId, box: "grok-box-008", leaseId: held, ownedLease: true, kind: "run", holder: "ci:runner-3",
+      purpose: "gate", cmd: "true", cwd: "/workspace", wallCapS: 60, keepAlive: false, now: T0,
+    });
+    expect(pruneLeases(s, LEASE_RETENTION_DAYS, T0)).toBe(1);
+    expect(listLeases(s, { all: true }).map((l) => l.lease_id)).toEqual([held]);
+    // once the job row is gone the lease is ordinary garbage.
+    s.db.query("DELETE FROM jobs WHERE job_id = ?").run(jobId);
+    expect(pruneLeases(s, LEASE_RETENTION_DAYS, T0)).toBe(1);
+    s.close();
+  });
+
+  test("a v3 store (leases, no jobs table) still prunes", () => {
+    const s = memStore();
+    seedBox(s, "grok-box-008");
+    acquire(s, "grok-box-008", { now: T0 });
+    releaseLease(s, listLeases(s)[0]!.lease_id, T0 - RET - 1);
+    s.db.run("DROP TABLE jobs");
+    s.db.run("PRAGMA user_version = 3");
+    expect(pruneLeases(s, LEASE_RETENTION_DAYS, T0)).toBe(1);
     s.close();
   });
 

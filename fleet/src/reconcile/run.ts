@@ -289,11 +289,6 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
       const old = pruneSnapshots(deps.store, SNAPSHOT_RETENTION_DAYS, now(deps));
       if (old > 0) log(`reconcile: pruned ${old} snapshot(s) older than ${SNAPSHOT_RETENTION_DAYS} days`);
     }
-    // F7 (VPS audit r3): the same 30-day window for RELEASED leases — never
-    // pruned before, and `released_at IS NULL` (the live/deferring set) is
-    // untouched no matter its age (pruneLeases itself guards that).
-    const oldLeases = pruneLeases(deps.store, LEASE_RETENTION_DAYS, now(deps));
-    if (oldLeases > 0) log(`reconcile: pruned ${oldLeases} released lease(s) older than ${LEASE_RETENTION_DAYS} days`);
     // jobs J12 (D3): terminal-job retention, once per tick, next to the audit
     // and snapshot prunes. Guarded by `jobsAvailable` (NOT a bare
     // `userVersion() >= 4`) so a v3 store ticks without throwing. `retain_days`
@@ -310,6 +305,13 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
         );
       }
     }
+    // F7 (VPS audit r3): the same 30-day window for RELEASED leases — never
+    // pruned before, and `released_at IS NULL` (the live/deferring set) is
+    // untouched no matter its age (pruneLeases itself guards that). AFTER the job
+    // prune, never before: `jobs.lease_id` references `leases`, so a job and its
+    // lease that age out together both go in this tick.
+    const oldLeases = pruneLeases(deps.store, LEASE_RETENTION_DAYS, now(deps));
+    if (oldLeases > 0) log(`reconcile: pruned ${oldLeases} released lease(s) older than ${LEASE_RETENTION_DAYS} days`);
   }
 
   // --- devices GET with D4/F5 backoff ---

@@ -95,11 +95,24 @@ export function leasesAvailable(store: Store): boolean {
  * `released_at IS NULL` (the live/deferring set — active, or expired/lost still
  * in grace) is NEVER touched, no matter its age; nothing pruned this table
  * before, so it grew forever.
+ *
+ * 5.16.1: a lease any `jobs` row still names is KEPT. `jobs.lease_id` references
+ * `leases` with NO ACTION, so ONE such row made the whole DELETE throw
+ * "FOREIGN KEY constraint failed" and killed every tick from 2026-10-04 to
+ * 2026-12-29. The lease goes once its last job row does; the caller runs
+ * `pruneJobs` first so that is normally the same tick. The guard is not
+ * redundant with that order: `[jobs] retain_days` can be 0 (jobs kept forever)
+ * or above 30, and a job can end after its lease was released.
  */
 export function pruneLeases(store: Store, retentionDays: number, at: number): number {
   if (!leasesAvailable(store)) return 0;
   const cutoff = at - retentionDays * 86400;
-  const r = store.db.query("DELETE FROM leases WHERE released_at IS NOT NULL AND released_at < ?").run(cutoff);
+  // `jobs` arrived in schema v4; a v3 store has leases and nothing naming them.
+  const unreferenced =
+    store.userVersion() >= 4 ? " AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.lease_id = leases.lease_id)" : "";
+  const r = store.db
+    .query(`DELETE FROM leases WHERE released_at IS NOT NULL AND released_at < ?${unreferenced}`)
+    .run(cutoff);
   return Number(r.changes ?? 0);
 }
 
