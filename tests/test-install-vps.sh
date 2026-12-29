@@ -867,7 +867,7 @@ GF_WROTE_PREV=0
 GROKFLEET_VERIFIED_BINARY="$d/grokfleet-stub"
 log(){ printf 'LOG %s\n' "\$*"; }
 extract_from(){ awk -v fn="\$2" '\$0 ~ "^"fn"\\\\(\\\\) \\\\{"{i=1} i{print} i&&/^\}\$/{exit}' "\$1"; }
-for fn in write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
+for fn in write_stdin write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
   eval "\$(extract_from "$VPS_INSTALL" "\$fn")"
 done
 FAKE_ACTIVE=$active install_grokfleet
@@ -1279,7 +1279,7 @@ GF_WROTE_PREV=0
 GROKFLEET_VERIFIED_BINARY="$d/grokfleet-stub"
 log(){ printf 'LOG %s\n' "\$*"; }
 extract_from(){ awk -v fn="\$2" '\$0 ~ "^"fn"\\\\(\\\\) \\\\{"{i=1} i{print} i&&/^\}\$/{exit}' "\$1"; }
-for fn in write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
+for fn in write_stdin write_grokfleet_units remove_compat_names undo_step3 rollback_step5 install_grokfleet; do
   eval "\$(extract_from "$VPS_INSTALL" "\$fn")"
 done
 install_grokfleet; echo "RC=\$?"
