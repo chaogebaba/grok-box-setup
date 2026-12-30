@@ -168,4 +168,45 @@ describe("S4 — grokfleet list OBSERVED column", () => {
     const doc = JSON.parse(renderListJson(rows)) as { boxes: Array<{ observed: string }> };
     expect(doc.boxes.every((b) => b.observed === "-")).toBe(true);
   });
+
+  // ONLINE is live, OBSERVED is the last tick's: a contradiction shows its age.
+  describe("a reading that contradicts ONLINE carries its age", () => {
+    const at = "2026-12-30T18:52:22Z";
+    const now = Date.parse("2026-12-30T18:56:14Z");
+    const cell = (online: string, observed: string, observedAt?: string, nowMs = now) =>
+      renderList(
+        [{ index: 1, name: "grok-box-001", ip: "100.64.0.1", online, observed, ...(observedAt ? { observedAt } : {}) }],
+        nowMs,
+      )
+        .split("\n")[1]!
+        .slice(39);
+
+    test("just woken / just frozen", () => {
+      expect(cell("yes", "asleep", at)).toBe("asleep (3m ago)");
+      expect(cell("no", "healthy", at)).toBe("healthy (3m ago)");
+      expect(cell("no", "drifted", at)).toBe("drifted (3m ago)");
+      expect(cell("yes", "asleep", at, Date.parse(at) + 59_000)).toBe("asleep (59s ago)");
+      expect(cell("yes", "asleep", at, Date.parse(at) - 5_000)).toBe("asleep (0s ago)");
+    });
+
+    test("agreeing readings, and an unknown or bad timestamp, stay bare", () => {
+      expect(cell("no", "asleep", at)).toBe("asleep");
+      expect(cell("yes", "healthy", at)).toBe("healthy");
+      expect(cell("yes", "asleep")).toBe("asleep");
+      expect(cell("yes", "asleep", "garbage")).toBe("asleep");
+    });
+
+    test("cmdList threads the snapshot time into the table and the JSON", async () => {
+      const runner = new FakeRunner(() => result({ stdout: TWO_BOXES_JSON }));
+      const client = fakeClient([{ name: "grok-box-3", observed: "asleep" }]);
+      let table = "";
+      await cmdList(runner, (s) => (table += s), false, client);
+      expect(table.split("\n")[1]).toMatch(/asleep \(\d+m ago\)$/);
+      let json = "";
+      await cmdList(runner, (s) => (json += s), true, client);
+      const { boxes } = JSON.parse(json) as { boxes: Array<{ observed: string; observed_at: string | null }> };
+      expect(boxes[0]).toMatchObject({ observed: "asleep", observed_at: "2026-09-16T00:00:00Z" });
+      expect(boxes[1]).toMatchObject({ observed: "-", observed_at: null });
+    });
+  });
 });
