@@ -27,6 +27,8 @@ export interface DiscoverRow {
    * callers never populate it, and `renderList`/`renderListJson` default it.
    */
   observed?: string;
+  /** ISO time of the reconcile tick `observed` came from; absent when unknown. */
+  observedAt?: string;
 }
 
 const BOX_RE = /^grok-box-([0-9]+)$/;
@@ -71,14 +73,30 @@ function pad(s: string, w: number): string {
   return s.length >= w ? s : s + " ".repeat(w - s.length);
 }
 
+/**
+ * ONLINE is live and OBSERVED is the last reconcile tick's, so for up to a tick
+ * after a box wakes (or freezes) the two contradict each other. Only then does
+ * the cell carry the reading's age; an agreeing row prints the bare name.
+ */
+function observedCell(r: DiscoverRow, nowMs: number): string {
+  const observed = r.observed ?? "-";
+  const contradicts =
+    r.online === "yes" ? observed === "asleep" : observed === "healthy" || observed === "drifted";
+  if (!contradicts || r.observedAt === undefined) return observed;
+  const at = Date.parse(r.observedAt);
+  if (Number.isNaN(at)) return observed;
+  const secs = Math.max(0, Math.floor((nowMs - at) / 1000));
+  return `${observed} (${secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m`} ago)`;
+}
+
 /** Render the list table body (header + rows + empty-fleet line), pure. */
-export function renderList(rows: DiscoverRow[]): string {
+export function renderList(rows: DiscoverRow[], nowMs: number = Date.now()): string {
   const out: string[] = [];
   // S4 (memo B4): OBSERVED is the new trailing column; ONLINE keeps its
   // meaning and its position.
   out.push(`${pad("NAME", 14)} ${pad("TAILSCALE IP", 16)} ${pad("ONLINE", 6)} OBSERVED`);
   for (const r of rows) {
-    out.push(`${pad(r.name, 14)} ${pad(r.ip, 16)} ${pad(r.online, 6)} ${r.observed ?? "-"}`);
+    out.push(`${pad(r.name, 14)} ${pad(r.ip, 16)} ${pad(r.online, 6)} ${observedCell(r, nowMs)}`);
   }
   if (rows.length === 0) out.push("(no grok-box-N peers found on the tailnet)");
   return out.join("\n");
@@ -106,6 +124,7 @@ export function renderListJson(rows: DiscoverRow[]): string {
           ip: r.ip,
           online: r.online === "yes",
           observed: r.observed ?? "-",
+          observed_at: r.observedAt ?? null,
         })),
       },
       null,
@@ -128,7 +147,11 @@ async function attachObserved(rows: DiscoverRow[], api: ApiClient | undefined): 
   if (!r.ok) return rows;
   const observed = new Map<string, string>();
   for (const b of r.value.boxes) if (b.observed !== undefined) observed.set(b.name, b.observed);
-  return rows.map((row) => ({ ...row, observed: observed.get(row.name) ?? "-" }));
+  const observedAt = r.value.snapshot_ts ?? undefined;
+  return rows.map((row) => {
+    const o = observed.get(row.name);
+    return o === undefined ? { ...row, observed: "-" } : { ...row, observed: o, observedAt };
+  });
 }
 
 /** cmd_list: print the table (or the JSON document) to stdout, rc 0 always. */

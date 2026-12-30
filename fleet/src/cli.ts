@@ -58,7 +58,7 @@ import { makeRenameDeps } from "./commands/rename-wiring.ts";
 import { renderRcTable, renderRcJson } from "./commands/rc.ts";
 import { wantsJson } from "./commands/json-flag.ts";
 
-const PKG_VERSION = "5.16.1"; // 5.16.1: the lease prune keeps a lease a job row still names and runs after the job prune — one such row failed the FOREIGN KEY check and killed every tick
+const PKG_VERSION = "5.16.2"; // 5.16.2: `list` shows the age of an OBSERVED reading that contradicts the live ONLINE column
 
 async function gitShaFromGit(): Promise<string> {
   try {
